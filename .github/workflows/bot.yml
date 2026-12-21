@@ -1,0 +1,116 @@
+# اجرای ShayanChat روی GitHub Actions (بدون سرور جدا)
+#
+# توانایی‌ها و محدودیت‌ها:
+# - هر جاب روی رانرهای GitHub سقف ۳۶۰ دقیقه دارد؛ ربات با RUN_DURATION_MINUTES
+#   (پیش‌فرض ۳۳۰) خودش قبل از آن graceful متوقف می‌شود و یک `timeout` بیرونی
+#   هم به‌عنوان بک‌استاپ TERM می‌فرستد.
+# - زمان‌بندی (schedule) فقط وقتی فعال است که این فایل روی برنچ پیش‌فرض
+#   (main) باشد.
+# - پوشهٔ حافظه (.state) بین ران‌ها با actions/cache نگه داشته می‌شود تا
+#   تاریخچهٔ گفتگوها از بین نرود. هر ران یک کلید تازه می‌سازد و restore-keys
+#   آخرین نسخهٔ قبلی را برمی‌گرداند.
+#
+# توکن‌ها را حتماً در Secrets بگذارید (نه Variables):
+#   Settings ← Secrets and variables ← Actions ← Secrets
+#     BALE_BOT_TOKEN   (الزامی برای بله)
+#     TELEGRAM_BOT_TOKEN (فقط اگر تلگرام اجرا می‌کنید)
+#     API_KEY          (کلید API ابری؛ برای رانر پیشنهاد می‌شود)
+# مقادیر غیرحساس را می‌توانید در Variables بگذارید (BOT_PLATFORM، API_MODEL، ...).
+
+name: ShayanChat bot
+
+on:
+  schedule:
+    # هر ۵ ساعت؛ هر ران تا ۳۳۰ دقیقه بالا می‌ماند و بعد ران بعدی صف می‌شود.
+    - cron: "30 */5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shayanchat-bot
+  cancel-in-progress: false
+
+jobs:
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      BOT_PLATFORM: ${{ vars.BOT_PLATFORM || 'bale' }}
+      # توکن‌ها از Secrets (رمزنگاری‌شده) — هرگز در Variables یا در کد نگذارید
+      BALE_BOT_TOKEN: ${{ secrets.BALE_BOT_TOKEN }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      API_KEY: ${{ secrets.API_KEY }}
+      # تنظیمات غیرحساس از Variables (با پیش‌فرض‌های مطمئن)
+      API_BASE_URL: ${{ vars.API_BASE_URL || 'https://api.groq.com/openai/v1' }}
+      API_MODEL: ${{ vars.API_MODEL || 'llama-3.3-70b-versatile' }}
+      OLLAMA_HOST: ${{ vars.OLLAMA_HOST || 'http://127.0.0.1:11434' }}
+      MODEL_NAME: ${{ vars.MODEL_NAME || 'hf.co/igorls/gemma-4-12B-it-heretic-GGUF:Q4_K_M' }}
+      TEMPERATURE: ${{ vars.TEMPERATURE || '0.3' }}
+      DEFAULT_PERSONA: ${{ vars.DEFAULT_PERSONA || 'general' }}
+      ALLOWED_USER_IDS: ${{ vars.ALLOWED_USER_IDS }}
+      ALLOWED_CHAT_IDS: ${{ vars.ALLOWED_CHAT_IDS }}
+      OWNER_USER_IDS: ${{ vars.OWNER_USER_IDS }}
+      RUN_DURATION_MINUTES: ${{ vars.RUN_DURATION_MINUTES || '330' }}
+      STATE_DIR: .state
+      LOG_LEVEL: ${{ vars.LOG_LEVEL || 'INFO' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Prepare state directory
+        run: mkdir -p .state
+
+      - name: Restore chat memory (.state)
+        uses: actions/cache@v4
+        with:
+          path: .state
+          key: shayanchat-state-${{ github.run_id }}
+          restore-keys: |
+            shayanchat-state-
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Check bot token secret
+        run: |
+          if [ -z "$BALE_BOT_TOKEN" ] && [ -z "$TELEGRAM_BOT_TOKEN" ] && [ -z "$BOT_TOKEN" ]; then
+            echo "::error title=Missing bot token::BALE_BOT_TOKEN secret is empty. Add it under Settings > Secrets and variables > Actions > Secrets (name: BALE_BOT_TOKEN). Do NOT use Variables for the token — they are plaintext."
+            exit 1
+          fi
+          echo "Bot token is configured for platform: $BOT_PLATFORM"
+
+      - name: Install Ollama and pull model (optional)
+        if: ${{ vars.INSTALL_OLLAMA == 'true' }}
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama pull "$MODEL_NAME"
+          nohup ollama serve > ollama.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:11434/api/tags > /dev/null && break
+            sleep 2
+          done
+
+      - name: Warn if no model engine is configured
+        if: ${{ secrets.API_KEY == '' && vars.INSTALL_OLLAMA != 'true' }}
+        run: |
+          echo "::warning::API_KEY secret is empty and Ollama will not run on this runner. The bot will start and poll ${BOT_PLATFORM}, but replies will fail. Recommended: add an API_KEY secret (e.g. Groq) — or set the INSTALL_OLLAMA=true *variable* to run Ollama on the runner."
+
+      - name: Run ShayanChat bot
+        run: |
+          # توقف اصلی با RUN_DURATION_MINUTES داخل خود ربات انجام می‌شود؛
+          # این timeout بیرونی (۳۴۰ دقیقه) فقط بک‌استاپ است.
+          timeout --signal=TERM --kill-after=60s 20400s python bot.py
+          code=$?
+          if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then
+            echo "::warning::Bot was stopped by the outer timeout backstop; state cache will still be saved."
+            exit 0
+          fi
+          exit "$code"

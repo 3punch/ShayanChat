@@ -201,6 +201,32 @@ async def test_photo_attaches_image_to_last_user_message(tmp_path, monkeypatch):
     assert memory.get_history(222)[-1].content == "تصویر یک گربه است."
 
 
+@pytest.mark.asyncio
+async def test_post_init_schedules_auto_stop(tmp_path):
+    """با RUN_DURATION_MINUTES>0 ربات باید خودش Application را متوقف کند
+    (سناریوی GitHub Actions با سقف زمانی جاب)."""
+    settings = Settings(
+        BOT_PLATFORM="bale",
+        BALE_BOT_TOKEN=FAKE_TOKEN,
+        STATE_DIR=str(tmp_path),
+        RUN_DURATION_MINUTES="0.0005",  # حدود ۰٫۰۳ ثانیه
+    )
+    service = ShayanChatBot(
+        settings=settings, memory=MemoryManager(state_dir=str(tmp_path))
+    )
+    fake_bot = SimpleNamespace(
+        get_me=AsyncMock(return_value=SimpleNamespace(username="ShayanChatBot", id=9)),
+        set_my_commands=AsyncMock(return_value=True),
+    )
+    fake_app = SimpleNamespace(bot=fake_bot, stop=AsyncMock(return_value=None))
+
+    await service._post_init(fake_app)
+    await asyncio.sleep(0.3)
+
+    fake_app.stop.assert_awaited_once()
+    assert service._bot_username == "ShayanChatBot"
+
+
 def test_group_addressing():
     addressed, cleaned = ShayanChatBot._group_addressing(
         "سلام @ShayanChatBot چطوری؟", "ShayanChatBot", False
