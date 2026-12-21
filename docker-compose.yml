@@ -1,0 +1,24 @@
+services:
+  bot:
+    build: .
+    env_file: .env
+    environment:
+      # داخل شبکهٔ compose، Ollama روی سرویس ollama است (بر .env می‌چربد)
+      OLLAMA_HOST: http://ollama:11434
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./state:/app/.state
+    depends_on:
+      - ollama
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama-data:/root/.ollama
+    # پس از بالا آمدن، مدل پیش‌فرض را بگیرید:
+    #   docker compose exec ollama ollama pull hf.co/igorls/gemma-4-12B-it-heretic-GGUF:Q4_K_M
+    restart: unless-stopped
+
+volumes:
+  ollama-data:
