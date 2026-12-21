@@ -3,7 +3,8 @@ services:
     build: .
     env_file: .env
     environment:
-      # در .env میزبان Ollama را روی سرویس compose بگذارید: OLLAMA_HOST=http://ollama:11434
+      # داخل شبکهٔ compose، Ollama روی سرویس ollama است (بر .env می‌چربد)
+      OLLAMA_HOST: http://ollama:11434
       PYTHONUNBUFFERED: "1"
     volumes:
       - ./state:/app/.state

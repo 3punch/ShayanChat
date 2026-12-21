@@ -1,7 +1,10 @@
-.PHONY: run test lint docker-build
+.PHONY: run test lint docker-build check
 
 run:
 	python bot.py
+
+check:
+	python scripts/check_setup.py
 
 test:
 	python -m pytest

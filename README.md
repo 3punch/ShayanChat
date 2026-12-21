@@ -67,11 +67,14 @@ ollama serve   # اگر سرویس سیستم نیست
 
 **گزینهٔ ب — API ابری سازگار با OpenAI** (مثل Groq/OpenRouter)؛ در `.env` ‏`API_KEY` و `API_MODEL` را پر کنید. در این حالت اول API ابری صدا زده می‌شود و در صورت خطا، ربات به Ollama محلی برمی‌گردد.
 
-### ۴) اجرای ربات
+### ۴) بررسی اتصال و اجرای ربات
+
+اول چک‌اپ بگیرید تا از توکن، اتصال به API بله و نصب‌بودن مدل مطمئن شوید (توکن کامل چاپ نمی‌شود):
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+python scripts/check_setup.py   # یا: make check
 python bot.py
 ```
 
