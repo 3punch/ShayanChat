@@ -100,6 +100,10 @@ class Settings(BaseSettings):
     max_update_age_seconds: int = Field(
         default=86400, ge=0, le=86400, alias="MAX_UPDATE_AGE_SECONDS"
     )
+    # مدت اجرای ربات به دقیقه؛ پس از آن ربات خودش را graceful متوقف می‌کند
+    # (۰ = بدون محدودیت). برای GitHub Actions که سقف جاب ۳۶۰ دقیقه است
+    # مثلاً 330 بگذارید تا هر ران قبل از کشته‌شدن، تمیز تمام شود.
+    run_duration_minutes: float = Field(default=0.0, ge=0.0, alias="RUN_DURATION_MINUTES")
 
     @field_validator("ollama_host", "bale_api_base_url", "bale_api_base_file_url",
                      "telegram_api_base_url", "telegram_api_base_file_url")

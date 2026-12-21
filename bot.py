@@ -28,6 +28,8 @@ def main() -> None:
     if settings.api_key:
         logger.info("API ابری فعال است: %s", settings.api_model)
     logger.info("شخصیت پیش‌فرض: %s", settings.default_persona)
+    if settings.run_duration_minutes > 0:
+        logger.info("مدت اجرای محدود: %.1f دقیقه (توقف خودکار)", settings.run_duration_minutes)
     logger.info("=" * 60)
 
     if not settings.bot_token:

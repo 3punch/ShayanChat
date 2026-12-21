@@ -56,3 +56,9 @@ def test_serious_defaults():
     assert settings.default_persona == "general"
     assert settings.temperature == 0.3
     assert settings.show_thinking is False
+
+
+def test_run_duration_default_and_parse():
+    assert make_settings().run_duration_minutes == 0.0
+    assert make_settings(RUN_DURATION_MINUTES="330").run_duration_minutes == 330.0
+    assert make_settings(RUN_DURATION_MINUTES="0.5").run_duration_minutes == 0.5

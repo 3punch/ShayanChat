@@ -89,6 +89,7 @@ class ShayanChatBot:
         self._locks_guard = asyncio.Lock()
         self._bot_username: str | None = None
         self._bot_id: int | None = None
+        self._auto_stop_task: asyncio.Task | None = None
 
     # ---------------------------------------------------------------- ساخت اپ
 
@@ -159,6 +160,26 @@ class ShayanChatBot:
                     ("id", "نمایش شناسه کاربر و چت"),
                 ]
             )
+        minutes = float(self.settings.run_duration_minutes or 0)
+        if minutes > 0:
+            log.info("توقف خودکار پس از %.1f دقیقه تنظیم شد (حالت اجرای محدود).", minutes)
+            self._auto_stop_task = asyncio.get_running_loop().create_task(
+                self._auto_stop(app, minutes * 60)
+            )
+
+    async def _auto_stop(self, app: Application, delay_seconds: float) -> None:
+        """پس از مهلت مقرر، Application را graceful متوقف می‌کند.
+
+        برای محیط‌هایی مثل GitHub Actions که هر جاب سقف زمانی دارد؛ توقف از
+        داخل باعث می‌شود polling تمیز بسته شود (نه کشته‌شدن وسط ذخیرهٔ حافظه).
+        """
+        try:
+            await asyncio.sleep(delay_seconds)
+        except asyncio.CancelledError:
+            return
+        log.info("مهلت اجرای تعیین‌شده رسید؛ ربات در حال توقف است…")
+        with contextlib.suppress(Exception):
+            await app.stop()
 
     # ---------------------------------------------------------------- نگهبان‌ها
 

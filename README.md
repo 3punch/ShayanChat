@@ -86,6 +86,23 @@ docker compose up -d --build
 docker compose exec ollama ollama pull hf.co/igorls/gemma-4-12B-it-heretic-GGUF:Q4_K_M
 ```
 
+### گزینهٔ بدون سرور: GitHub Actions
+
+فایل [`.github/workflows/bot.yml`](.github/workflows/bot.yml) ربات را روی رانر گیت‌هاب اجرا می‌کند: هر ۵ ساعت یک ران خودکار (و دستی از تب Actions با دکمهٔ **Run workflow**)، هر ران حداکثر ۳۳۰ دقیقه بالا می‌ماند و بعد ربات خودش تمیز متوقف می‌شود (سقف جاب گیت‌هاب ۳۶۰ دقیقه است). حافظهٔ گفتگو (`.state`) بین ران‌ها با cache حفظ می‌شود.
+
+**قدم‌ها:**
+
+1. توکن‌ها را در **Secrets** بگذارید (نه Variables — Variables متن ساده‌اند):
+   `Settings ← Secrets and variables ← Actions ← Secrets`
+   - `BALE_BOT_TOKEN` — توکن بازوی بله (الزامی برای بله)
+   - `API_KEY` — کلید API ابری (برای رانر گیت‌هاب پیشنهاد می‌شود؛ پایین را ببینید)
+2. مقادیر غیرحساس را در صورت نیاز در تب **Variables** تنظیم کنید:
+   `BOT_PLATFORM` ‏(`bale` پیش‌فرض)، `API_MODEL`، `API_BASE_URL`، `ALLOWED_USER_IDS`، `OWNER_USER_IDS`، و `INSTALL_OLLAMA` ‏(`true` برای نصب Ollama روی رانر).
+3. این workflow را روی برنچ پیش‌فرض (`main`) ادغام کنید؛ زمان‌بندی فقط روی برنچ پیش‌فرض فعال می‌شود.
+4. از تب **Actions ← ShayanChat bot ← Run workflow** یک اجرای دستی بگیرید و لاگ را ببینید. اگر Secret توکن خالی باشد، workflow با پیام واضح خطا می‌دهد.
+
+**موتور مدل روی رانر:** دانلود مدل Ollama روی هر ران کند و سنگین است. راه عملی، API ابری است: `API_KEY` را به‌صورت Secret بگذارید (مثلاً Groq) و مدل را با Variable ‏`API_MODEL` عوض کنید. اگر اصرار به Ollama دارید، Variable ‏`INSTALL_OLLAMA=true` بگذارید و برای مدل از یک مدل سبک‌تر در `MODEL_NAME` استفاده کنید (پیش‌فرض سنگین ۱۲B برای رانر مناسب نیست).
+
 ## دستورات
 
 | دستور | توضیح |
@@ -140,6 +157,7 @@ docker compose exec ollama ollama pull hf.co/igorls/gemma-4-12B-it-heretic-GGUF:
 | `DEFAULT_PERSONA` | `general` | شخصیت نشست‌های تازه |
 | `STATE_DIR` | `.state` | پوشهٔ فایل حافظه (`chat_memory.json`) |
 | `MAX_UPDATE_AGE_SECONDS` | `86400` | رد پیام کهنه‌تر از این سن؛ `0` یعنی خاموش |
+| `RUN_DURATION_MINUTES` | `0` | توقف خودکار ربات پس از این تعداد دقیقه؛ `0` یعنی بدون محدودیت (برای GitHub Actions مثلاً `330`) |
 
 بقیهٔ گزینه‌ها (سقف توکن، کانتکست، نگهبان‌های زمانی جریان، ادامه‌دادن خودکار پاسخ بریده) در [.env.example](.env.example) توضیح داده شده‌اند.
 
