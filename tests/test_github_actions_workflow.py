@@ -7,8 +7,10 @@ WORKFLOW = (ROOT / ".github" / "workflows" / "bot.yml").read_text(encoding="utf-
 SUPERVISOR = (ROOT / "scripts" / "run_bot.sh").read_text(encoding="utf-8")
 
 
-def test_workflow_uses_local_inkling_model_by_default():
-    assert "Inkling-2-Mini-GGUF:UD-IQ1_S" in WORKFLOW
+def test_workflow_uses_local_gemma_and_checks_chat_output():
+    assert "gemma3:4b" in WORKFLOW
+    assert "/api/chat" in WORKFLOW
+    assert ".message.content // \"\"" in WORKFLOW
     assert "ollama pull" in WORKFLOW
     assert "~/.ollama/models" in WORKFLOW  # کش مدل مثل IRCbot
 

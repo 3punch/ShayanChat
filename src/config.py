@@ -53,7 +53,7 @@ class Settings(BaseSettings):
     # --- موتور مدل: Ollama محلی یا API ابری سازگار با OpenAI ---
     ollama_host: str = Field(default="http://127.0.0.1:11434", alias="OLLAMA_HOST")
     model_name: str = Field(
-        default="hf.co/igorls/gemma-4-12B-it-heretic-GGUF:Q4_K_M", alias="MODEL_NAME"
+        default="gemma3:4b", alias="MODEL_NAME"
     )
     temperature: float = Field(default=0.3, ge=0.0, le=2.0, alias="TEMPERATURE")
     top_p: float = Field(default=0.9, ge=0.0, le=1.0, alias="TOP_P")

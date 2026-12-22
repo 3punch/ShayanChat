@@ -1,6 +1,6 @@
 # =============================================================================
 # اجرای شبانه‌روزی ShayanChat روی GitHub Actions — دقیقاً با الگوی IRCbot،
-# ولی با مدل لوکال Inkling 2 Mini و بدون API ابری (بدون نیاز به API_KEY).
+# ولی با مدل لوکال Gemma 3 4B و بدون API ابری (بدون نیاز به API_KEY).
 #
 # - نصب Ollama و کش‌کردن مدل روی رانر (دانلود مدل فقط در ران اول؛ بعد از کش)
 # - کرون ساعتی + concurrency بدون وقفه: ران بعدی در صف می‌ماند و بلافاصله
@@ -10,14 +10,10 @@
 #   خودکار دوباره بالا می‌آورد.
 #
 # مدل و محدودیت رانر گیت‌هاب:
-#   رانر استاندارد ubuntu-latest حدود ۱۶ گیگابایت رم و ~۱۴ گیگابایت دیسک آزاد
-#   دارد. نسخهٔ رسمی Ollama («inkling-2-mini»، حدود ۲۰ گیگابایت) برای
-#   Apple Silicon است و روی این رانر جا نمی‌شود/اجرا نمی‌شود. پس پیش‌فرض
-#   کوچک‌ترین کوانت GGUF از Unsloth یعنی UD-IQ1_S (~۷٫۸ گیگابایت) است که
-#   روی CPU معمولی هم لود می‌شود — با این حال پاسخ‌ها روی CPU کند خواهند بود.
-#   برای کیفیت بهتر می‌توانید Variable ‏MODEL_NAME را مثلاً به
-#   «nikspence/inkling-2-mini:q2_k» (حدود ۱۰٫۹ گیگابایت) تغییر دهید؛ ممکن است
-#   از رم/دیسک رانر رد شود.
+#   Gemma 3 4B تگ رسمی Ollama (Q4_K_M، حدود ۳٫۴ گیگابایت) است؛ از نظر رم و دیسک
+#   برای رانر استاندارد ubuntu-latest عملی‌تر از GGUF قبلی ۸٫۴ گیگابایتی است.
+#   پاسخ روی CPU ممکن است کند باشد. در شروع هر اجرا، پاسخ واقعی /api/chat نیز
+#   بررسی می‌شود تا مدلِ بدون پاسخ قبل از دریافت پیام کاربر رد شود.
 #
 # توکن را در Secrets بگذارید (نه Variables):
 #   Settings ← Secrets and variables ← Actions ← Secrets
@@ -52,12 +48,12 @@ jobs:
     timeout-minutes: 350          # سقف قانونی گیت‌هاب اکشنز ۳۶۰ دقیقه است
     env:
       BOT_PLATFORM: ${{ vars.BOT_PLATFORM || 'bale' }}
-      # Inkling 2 Mini لوکال (کوچک‌ترین کوانت GGUF برای رم/دیسک رانر)
-      MODEL_NAME: ${{ vars.MODEL_NAME || 'hf.co/unsloth/Inkling-2-Mini-GGUF:UD-IQ1_S' }}
+      # از تگ قدیمیِ مشکل‌دار به Gemma برمی‌گردیم؛ سایر overrideهای صریح حفظ می‌شوند.
+      MODEL_NAME: ${{ vars.MODEL_NAME != '' && vars.MODEL_NAME != 'hf.co/unsloth/Inkling-2-Mini-GGUF:UD-IQ1_S' && vars.MODEL_NAME || 'gemma3:4b' }}
       OLLAMA_HOST: http://127.0.0.1:11434
       OLLAMA_KEEP_ALIVE: 6h
       NUM_CTX: ${{ vars.NUM_CTX || '4096' }}       # روی CPU رم محدود است؛ بالاترش ممکن است OOM شود
-      MAX_TOKENS: ${{ vars.MAX_TOKENS || '4096' }} # سقف هر دور تولید (مدل thinking دارد)
+      MAX_TOKENS: ${{ vars.MAX_TOKENS || '2048' }} # سقف هر دور تولید برای مدل 4B
       TEMPERATURE: ${{ vars.TEMPERATURE || '0.7' }}
       TOP_P: ${{ vars.TOP_P || '0.95' }}
       DEFAULT_PERSONA: ${{ vars.DEFAULT_PERSONA || 'general' }}
@@ -164,10 +160,17 @@ jobs:
           fi
           ollama list
 
-          # پیش‌گرمایش مدل در رم تا اولین پیام کاربر منتظر لود نماند
-          curl -fsS "$OLLAMA_HOST/api/generate" \
-            -d "{\"model\":\"$MODEL_NAME\",\"prompt\":\"سلام\",\"stream\":false,\"options\":{\"num_predict\":8}}" \
-            > /dev/null 2>&1 && echo "✅ مدل در رم بارگذاری شد." || true
+          # پیش‌گرمایش و آزمون همان endpointی که ربات برای چت استفاده می‌کند.
+          chat_response=$(curl -fsS "$OLLAMA_HOST/api/chat" \
+            -H 'Content-Type: application/json' \
+            -d "{\"model\":\"$MODEL_NAME\",\"messages\":[{\"role\":\"user\",\"content\":\"به فارسی پاسخ بده: سلام\"}],\"stream\":false,\"options\":{\"num_predict\":32}}")
+          chat_reply=$(printf '%s' "$chat_response" | jq -r '.message.content // ""')
+          if [ -z "$(printf '%s' "$chat_reply" | tr -d '[:space:]')" ]; then
+            echo "::error::مدل $MODEL_NAME در Ollama /api/chat پاسخ نهایی خالی داد."
+            printf '%s' "$chat_response" | jq -c '{model, done, done_reason, message: {content_chars: ((.message.content // "") | length), thinking_chars: ((.message.thinking // "") | length)}}'
+            exit 1
+          fi
+          echo "✅ آزمون /api/chat موفق بود (content_chars=${#chat_reply})."
 
       - name: Run Tests
         run: |
