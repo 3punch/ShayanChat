@@ -397,6 +397,7 @@ async def stream_generate(
         continuations_left = MAX_STREAM_CONTINUATIONS
     else:
         continuations_left = max(0, min(int(max_continuations), 10))
+    blank_retries_left = 1
     total_eval: int | None = None
     started_any = False
 
@@ -463,30 +464,75 @@ async def stream_generate(
             for key in ("prompt_eval_count", "total_duration", "load_duration"):
                 if isinstance(round_meta.get(key), int):
                     meta[key] = round_meta[key]
-        if not round_deltas or not round_text.strip():
-            break
-        if not _is_truncated_meta(round_meta) or continuations_left <= 0:
-            break
-        continuations_left -= 1
-        current_max = min(current_max * 2, 32768)
-        partial_raw = "".join(received)
-        cont_messages = list(messages)
-        cont_messages.append({"role": "assistant", "content": partial_raw})
-        cont_messages.append(
-            {
-                "role": "user",
-                "content": (
-                    "پاسخ قبلی به خاطر رسیدن به سقف طول ناقص ماند و وسط جمله قطع شد. "
-                    "بدون تکرار هیچ بخشی از ابتدا، دقیقاً از همان نقطه ادامه بده و پاسخ را کامل کن."
-                ),
-            }
-        )
-        current_messages = cont_messages
-        log.info(
-            "پاسخ بریده شد (length)؛ ادامه‌دادن — سقف توکن دور بعد: %d، ادامه‌های باقی‌مانده: %d",
-            current_max,
-            continuations_left,
-        )
+        if (
+            _is_truncated_meta(round_meta)
+            and continuations_left > 0
+            and round_text.strip()
+        ):
+            continuations_left -= 1
+            current_max = min(current_max * 2, 32768)
+            partial_raw = "".join(received)
+            cont_messages = list(messages)
+            cont_messages.append({"role": "assistant", "content": partial_raw})
+            cont_messages.append(
+                {
+                    "role": "user",
+                    "content": (
+                        "پاسخ قبلی به خاطر رسیدن به سقف طول ناقص ماند و وسط جمله قطع شد. "
+                        "بدون تکرار هیچ بخشی از ابتدا، دقیقاً از همان نقطه ادامه بده و پاسخ را کامل کن."
+                    ),
+                }
+            )
+            current_messages = cont_messages
+            log.info(
+                "پاسخ بریده شد (length)؛ ادامه‌دادن — سقف توکن دور بعد: %d، ادامه‌های باقی‌مانده: %d",
+                current_max,
+                continuations_left,
+            )
+            continue
+
+        raw_text = "".join(received)
+        thinking, answer = extract_thinking(raw_text)
+        if not answer.strip() and blank_retries_left > 0:
+            blank_retries_left -= 1
+            log.warning(
+                "مدل پاسخ نهاییِ قابل نمایش نداد؛ یک بار با درخواست صریح دوباره تلاش می‌شود "
+                "(model=%s, raw_chars=%d, thinking_chars=%d, done_reason=%s).",
+                target_api_model if use_api else model,
+                len(raw_text),
+                len(thinking or ""),
+                round_meta.get("done_reason", "unknown"),
+            )
+            retry_messages = list(messages)
+            nudge = (
+                "پاسخ قبلی پاسخ نهاییِ قابل نمایش نداشت. اکنون درخواست اصلی من را پاسخ بده؛ "
+                "پاسخ نهایی را مستقیماً و به زبان کاربر بنویس."
+            )
+            for index in range(len(retry_messages) - 1, -1, -1):
+                if retry_messages[index].get("role") == "user":
+                    user_message = dict(retry_messages[index])
+                    original_content = user_message.get("content", "")
+                    if not isinstance(original_content, str):
+                        original_content = str(original_content)
+                    user_message["content"] = f"{original_content}\n\n{nudge}"
+                    retry_messages[index] = user_message
+                    break
+            else:
+                retry_messages.append({"role": "user", "content": nudge})
+            current_messages = retry_messages
+            current_max = max_tokens
+            continue
+
+        if not answer.strip():
+            log.error(
+                "مدل پس از تلاش مجدد هنوز پاسخ نهایی نداد "
+                "(model=%s, raw_chars=%d, thinking_chars=%d, done_reason=%s).",
+                target_api_model if use_api else model,
+                len(raw_text),
+                len(thinking or ""),
+                round_meta.get("done_reason", "unknown"),
+            )
+        break
 
 
 async def check_ollama_health(host: str, timeout: float = 5.0) -> bool:

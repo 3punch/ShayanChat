@@ -73,6 +73,30 @@ async def test_stream_generate_ollama(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_stream_generate_retries_when_only_thinking_was_returned(monkeypatch):
+    calls = []
+
+    async def fake_ollama(*args, **kwargs):
+        calls.append(kwargs["messages"])
+        if len(calls) == 1:
+            yield "<think>استدلال داخلی</think>"
+        else:
+            yield "پاسخ نهایی"
+
+    monkeypatch.setattr(llm, "_stream_ollama", fake_ollama)
+    messages = [
+        {"role": "system", "content": "دستیار باش"},
+        {"role": "user", "content": "سلام"},
+    ]
+
+    out = [c async for c in stream_generate(host="http://x", model="m", messages=messages)]
+
+    assert len(calls) == 2
+    assert "پاسخ نهاییِ قابل نمایش نداشت" in calls[1][-1]["content"]
+    assert llm.extract_thinking("".join(out))[1] == "پاسخ نهایی"
+
+
+@pytest.mark.asyncio
 async def test_stream_generate_falls_back_to_ollama(monkeypatch):
     async def failing_api(*args, **kwargs):
         raise LLMError("api down")
