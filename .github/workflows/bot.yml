@@ -193,6 +193,9 @@ jobs:
 
       - name: Run ShayanChat Bot 24/7
         env:
+          BALE_BOT_TOKEN: ${{ secrets.BALE_BOT_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           JOB_START_EPOCH: ${{ steps.job_start.outputs.epoch }}
           JOB_TIMEOUT_MINUTES: "340"   # ۱۰ دقیقه زیر timeout-minutes (۳۵۰): حاشیه امن خروج تمیز
           CHECK_UPDATES: "1"

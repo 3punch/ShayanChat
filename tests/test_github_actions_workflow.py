@@ -34,3 +34,11 @@ def test_supervisor_recomputes_deadline_from_job_start():
 
 def test_bale_token_comes_from_secret():
     assert "secrets.BALE_BOT_TOKEN" in WORKFLOW
+
+
+def test_bot_runtime_receives_platform_token_secrets():
+    runtime_step = WORKFLOW.split("      - name: Run ShayanChat Bot 24/7", 1)[1]
+    runtime_step = runtime_step.split("      - name:", 1)[0]
+    assert "BALE_BOT_TOKEN: ${{ secrets.BALE_BOT_TOKEN }}" in runtime_step
+    assert "TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}" in runtime_step
+    assert "BOT_TOKEN: ${{ secrets.BOT_TOKEN }}" in runtime_step
