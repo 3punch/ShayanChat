@@ -185,7 +185,9 @@ class ShayanChatBot:
 
     # ---------------------------------------------------------------- نگهبان‌ها
 
-    async def _precheck(self, update: Update) -> None:
+    async def _precheck(
+        self, update: Update, context: ContextTypes.DEFAULT_TYPE
+    ) -> None:
         """پیش از همهٔ هندلرها: پیام کهنه و کاربر غیرمجاز متوقف می‌شود.
 
         دستور /id همیشه مجاز است تا کاربر تازه بتواند شناسه‌اش را برای

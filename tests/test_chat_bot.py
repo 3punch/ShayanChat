@@ -52,6 +52,7 @@ def make_update(bot, *, text="سلام", chat_type="private", chat_id=222, user_
     )
     update = SimpleNamespace(
         message=message,
+        effective_message=message,
         effective_chat=SimpleNamespace(id=chat_id, type=chat_type),
         effective_user=SimpleNamespace(id=user_id),
         callback_query=None,
@@ -69,6 +70,15 @@ def test_build_application_uses_bale_base_url(tmp_path):
     app = service.build_application()
     assert app.bot.base_url == f"https://tapi.bale.ai/bot{FAKE_TOKEN}"
     assert app.bot.base_file_url == f"https://tapi.bale.ai/file/bot{FAKE_TOKEN}"
+
+
+@pytest.mark.asyncio
+async def test_precheck_accepts_type_handler_context(tmp_path):
+    service, _ = make_bot_service(tmp_path)
+    bot = make_fake_bot()
+    update = make_update(bot)
+
+    await service._precheck(update, make_context(bot))
 
 
 @pytest.mark.asyncio
