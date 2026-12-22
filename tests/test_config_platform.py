@@ -37,6 +37,19 @@ def test_generic_token_takes_precedence():
     assert settings.bot_token == "generic-token"
 
 
+def test_bot_token_strips_surrounding_whitespace():
+    bale = make_settings(BALE_BOT_TOKEN=" \n bale-token\t ")
+    assert bale.bot_token == "bale-token"
+
+    telegram = make_settings(
+        BOT_PLATFORM="telegram", TELEGRAM_BOT_TOKEN="\r\ntg-token\n"
+    )
+    assert telegram.bot_token == "tg-token"
+
+    generic = make_settings(BOT_TOKEN="\n generic-token \n")
+    assert generic.bot_token == "generic-token"
+
+
 def test_unknown_platform_rejected():
     with pytest.raises(ValidationError):
         make_settings(BOT_PLATFORM="whatsapp")

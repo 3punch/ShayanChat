@@ -135,10 +135,11 @@ class Settings(BaseSettings):
 
     @property
     def bot_token(self) -> str:
-        """توکن پلتفرم فعال؛ BOT_TOKEN عمومی (اگر پر باشد) بر توکن اختصاصی می‌چربد."""
+        """توکن پلتفرم فعال؛ فاصله‌های اطراف حذف و BOT_TOKEN عمومی مقدم است."""
         if self.bot_token_generic:
-            return self.bot_token_generic
-        return self.bale_bot_token if self.platform == "bale" else self.telegram_bot_token
+            return self.bot_token_generic.strip()
+        token = self.bale_bot_token if self.platform == "bale" else self.telegram_bot_token
+        return token.strip()
 
     @property
     def bot_base_url(self) -> str:
