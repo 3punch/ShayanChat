@@ -10,7 +10,7 @@
 #   خودکار دوباره بالا می‌آورد.
 #
 # مدل و محدودیت رانر گیت‌هاب:
-#   Gemma 4 12B تگ رسمی Ollama با Q4_K_M و حدود ۷٫۶ گیگابایت است.
+#   Gemma 4 12B تگ رسمی Ollama با Q4_K_M و حدود ۸ گیگابایت است.
 #   این ریپوی عمومی runner استاندارد ۴ هسته/۱۶ گیگابایت RAM/۱۴ گیگابایت دیسک می‌گیرد;
 #   با NUM_CTX=4096 جا می‌شود، ولی inference روی CPU از 4B کندتر خواهد بود.
 #   پیش از راه‌اندازی، پاسخ واقعی /api/chat بررسی می‌شود.
@@ -159,10 +159,12 @@ jobs:
           fi
           ollama list
 
-          # پیش‌گرمایش و آزمون همان endpointی که ربات برای چت استفاده می‌کند.
+          # آزمون endpoint چت؛ think=false نمی‌گذارد reasoning پنهان، بودجهٔ کوتاه preflight را مصرف کند.
+          chat_payload=$(jq -n --arg model "$MODEL_NAME" \
+            '{model:$model,messages:[{role:"user",content:"به فارسی پاسخ بده: سلام"}],stream:false,think:false,options:{num_predict:128}}')
           chat_response=$(curl -fsS "$OLLAMA_HOST/api/chat" \
             -H 'Content-Type: application/json' \
-            -d "{\"model\":\"$MODEL_NAME\",\"messages\":[{\"role\":\"user\",\"content\":\"به فارسی پاسخ بده: سلام\"}],\"stream\":false,\"options\":{\"num_predict\":32}}")
+            -d "$chat_payload")
           chat_reply=$(printf '%s' "$chat_response" | jq -r '.message.content // ""')
           if [ -z "$(printf '%s' "$chat_reply" | tr -d '[:space:]')" ]; then
             echo "::error::مدل $MODEL_NAME در Ollama /api/chat پاسخ نهایی خالی داد."

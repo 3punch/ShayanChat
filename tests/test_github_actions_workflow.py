@@ -11,6 +11,8 @@ def test_workflow_uses_local_gemma_and_checks_chat_output():
     assert "gemma4:12b" in WORKFLOW
     assert "gemma3:4b" in WORKFLOW  # مقدار پیش‌فرض قبلی باید ارتقا داده شود
     assert "/api/chat" in WORKFLOW
+    assert "think:false" in WORKFLOW
+    assert "num_predict:128" in WORKFLOW
     assert ".message.content // \"\"" in WORKFLOW
     assert "ollama pull" in WORKFLOW
     assert "~/.ollama/models" in WORKFLOW  # کش مدل مثل IRCbot
