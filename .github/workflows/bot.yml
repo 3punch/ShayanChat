@@ -1,6 +1,6 @@
 # =============================================================================
 # اجرای شبانه‌روزی ShayanChat روی GitHub Actions — دقیقاً با الگوی IRCbot،
-# ولی با مدل لوکال Gemma 3 4B و بدون API ابری (بدون نیاز به API_KEY).
+# ولی با مدل لوکال Gemma 4 12B و بدون API ابری (بدون نیاز به API_KEY).
 #
 # - نصب Ollama و کش‌کردن مدل روی رانر (دانلود مدل فقط در ران اول؛ بعد از کش)
 # - کرون ساعتی + concurrency بدون وقفه: ران بعدی در صف می‌ماند و بلافاصله
@@ -10,10 +10,10 @@
 #   خودکار دوباره بالا می‌آورد.
 #
 # مدل و محدودیت رانر گیت‌هاب:
-#   Gemma 3 4B تگ رسمی Ollama (Q4_K_M، حدود ۳٫۴ گیگابایت) است؛ از نظر رم و دیسک
-#   برای رانر استاندارد ubuntu-latest عملی‌تر از GGUF قبلی ۸٫۴ گیگابایتی است.
-#   پاسخ روی CPU ممکن است کند باشد. در شروع هر اجرا، پاسخ واقعی /api/chat نیز
-#   بررسی می‌شود تا مدلِ بدون پاسخ قبل از دریافت پیام کاربر رد شود.
+#   Gemma 4 12B تگ رسمی Ollama با Q4_K_M و حدود ۷٫۶ گیگابایت است.
+#   این ریپوی عمومی runner استاندارد ۴ هسته/۱۶ گیگابایت RAM/۱۴ گیگابایت دیسک می‌گیرد;
+#   با NUM_CTX=4096 جا می‌شود، ولی inference روی CPU از 4B کندتر خواهد بود.
+#   پیش از راه‌اندازی، پاسخ واقعی /api/chat بررسی می‌شود.
 #
 # توکن را در Secrets بگذارید (نه Variables):
 #   Settings ← Secrets and variables ← Actions ← Secrets
@@ -48,12 +48,12 @@ jobs:
     timeout-minutes: 350          # سقف قانونی گیت‌هاب اکشنز ۳۶۰ دقیقه است
     env:
       BOT_PLATFORM: ${{ vars.BOT_PLATFORM || 'bale' }}
-      # از تگ قدیمیِ مشکل‌دار به Gemma برمی‌گردیم؛ سایر overrideهای صریح حفظ می‌شوند.
-      MODEL_NAME: ${{ vars.MODEL_NAME != '' && vars.MODEL_NAME != 'hf.co/unsloth/Inkling-2-Mini-GGUF:UD-IQ1_S' && vars.MODEL_NAME || 'gemma3:4b' }}
+      # دو مقدار پیش‌فرض قبلی را به Gemma 4 12B ارتقا بده؛ overrideهای دیگر حفظ می‌شوند.
+      MODEL_NAME: ${{ vars.MODEL_NAME != '' && vars.MODEL_NAME != 'hf.co/unsloth/Inkling-2-Mini-GGUF:UD-IQ1_S' && vars.MODEL_NAME != 'gemma3:4b' && vars.MODEL_NAME || 'gemma4:12b' }}
       OLLAMA_HOST: http://127.0.0.1:11434
       OLLAMA_KEEP_ALIVE: 6h
       NUM_CTX: ${{ vars.NUM_CTX || '4096' }}       # روی CPU رم محدود است؛ بالاترش ممکن است OOM شود
-      MAX_TOKENS: ${{ vars.MAX_TOKENS || '2048' }} # سقف هر دور تولید برای مدل 4B
+      MAX_TOKENS: ${{ vars.MAX_TOKENS || '2048' }} # سقف هر دور تولید؛ محدود برای پاسخ سریع‌تر
       TEMPERATURE: ${{ vars.TEMPERATURE || '0.7' }}
       TOP_P: ${{ vars.TOP_P || '0.95' }}
       DEFAULT_PERSONA: ${{ vars.DEFAULT_PERSONA || 'general' }}
@@ -117,7 +117,6 @@ jobs:
           key: ${{ steps.model_key.outputs.key }}-v1
           restore-keys: |
             ${{ steps.model_key.outputs.key }}-
-            ollama-
 
       - name: Install Ollama
         continue-on-error: true

@@ -44,7 +44,7 @@ cp .env.example .env
 BOT_PLATFORM=bale
 BALE_BOT_TOKEN=<توکن بازوی بله>
 OLLAMA_HOST=http://127.0.0.1:11434
-MODEL_NAME=gemma3:4b
+MODEL_NAME=gemma4:12b
 ```
 
 برای محدودکردن ربات (توصیه می‌شود)، شناسهٔ عددی خودتان را بگیرید و در allowlist بگذارید:
@@ -61,7 +61,7 @@ OWNER_USER_IDS=123456789
 **گزینهٔ الف — Ollama محلی:**
 
 ```bash
-ollama pull gemma3:4b
+ollama pull gemma4:12b
 ollama serve   # اگر سرویس سیستم نیست
 ```
 
@@ -83,14 +83,14 @@ python bot.py
 ```bash
 cp .env.example .env   # و در .env بگذارید: OLLAMA_HOST=http://ollama:11434
 docker compose up -d --build
-docker compose exec ollama ollama pull gemma3:4b
+docker compose exec ollama ollama pull gemma4:12b
 ```
 
 ### گزینهٔ بدون سرور: GitHub Actions (مدل لوکال، بدون API ابری)
 
 فایل [`.github/workflows/bot.yml`](.github/workflows/bot.yml) دقیقاً با الگوی اجرای IRCbot کار می‌کند: کرون ساعتی، کش مدل Ollama، ناظر [`scripts/run_bot.sh`](scripts/run_bot.sh) که ربات را در صورت کرش خودکار دوباره بالا می‌آورد و مهلتش را از شروع واقعی جاب حساب می‌کند (۳۴۰ دقیقه، زیر سقف ۳۵۰ دقیقهٔ جاب). حافظهٔ گفتگو (`.state`) هم بین ران‌ها با cache حفظ می‌شود. **هیچ API ابری لازم نیست** — مدل کاملاً لوکال روی رانر با Ollama اجرا می‌شود و workflow عمداً `API_KEY` را خالی می‌گذارد.
 
-**مدل پیش‌فرض روی رانر:** `gemma3:4b` (تگ استاندارد Ollama با اندازهٔ حدود ۳٫۴ گیگابایت، Q4_K_M). این اندازه برای رم و دیسک رانر استاندارد GitHub Actions مناسب‌تر از مدل GGUF قبلی بود. پاسخ روی CPU ممکن است کند باشد. workflow پیش از راه‌اندازی ربات، خودِ endpoint چت (`/api/chat`) را آزمایش می‌کند و اگر پاسخ خالی باشد اجرا را متوقف می‌کند. برای انتخاب مدل دیگر می‌توانید Variable ‏`MODEL_NAME` را تنظیم کنید؛ تگ قدیمی Inkling به‌طور خودکار نادیده گرفته می‌شود.
+**مدل پیش‌فرض روی رانر:** `gemma4:12b` (تگ رسمی Ollama با Q4_K_M، حدود ۷٫۶ گیگابایت). ریپوی عمومی روی runner استاندارد GitHub Actions چهار هسته، ۱۶ گیگابایت RAM و ۱۴ گیگابایت دیسک دارد؛ با `NUM_CTX=4096` این مدل باید جا شود، اما پاسخ‌دهی روی CPU از 4B کندتر است. workflow پیش از راه‌اندازی ربات، endpoint واقعی چت (`/api/chat`) را آزمایش می‌کند و اگر پاسخ خالی باشد اجرا را متوقف می‌کند. برای انتخاب مدل دیگر می‌توانید Variable ‏`MODEL_NAME` را تنظیم کنید؛ مقادیر پیش‌فرض قدیمی Inkling و Gemma 3 4B به‌طور خودکار به Gemma 4 12B ارتقا می‌یابند.
 
 **قدم‌ها:**
 
@@ -147,7 +147,8 @@ docker compose exec ollama ollama pull gemma3:4b
 |---|---|---|
 | `BOT_PLATFORM` | `bale` | `bale` یا `telegram` |
 | `BALE_BOT_TOKEN` / `TELEGRAM_BOT_TOKEN` | — | توکن پلتفرم فعال (یا `BOT_TOKEN`) |
-| `OLLAMA_HOST` / `MODEL_NAME` | `127.0.0.1:11434` / `gemma3:4b` | موتور محلی |
+| `OLLAMA_HOST` / `MODEL_NAME` | `127.0.0.1:11434` / `gemma4:12b` | موتور محلی |
+| `NUM_CTX` | `4096` | اندازهٔ context برای مصرف رم کنترل‌شده |
 | `TEMPERATURE` | `0.3` | دمای تولید؛ برای نسخهٔ جدی پایین نگه داشته شده |
 | `API_KEY`, `API_BASE_URL`, `API_MODEL` | — | API ابری سازگار با OpenAI (اختیاری) |
 | `VISION_MODEL` | خالی | مدل تحلیل عکس |

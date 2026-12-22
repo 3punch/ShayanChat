@@ -67,6 +67,8 @@ def test_trailing_slashes_stripped():
 def test_serious_defaults():
     settings = make_settings()
     assert settings.default_persona == "general"
+    assert settings.model_name == "gemma4:12b"
+    assert settings.num_ctx == 4096
     assert settings.temperature == 0.3
     assert settings.show_thinking is False
 

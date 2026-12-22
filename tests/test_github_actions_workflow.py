@@ -8,7 +8,8 @@ SUPERVISOR = (ROOT / "scripts" / "run_bot.sh").read_text(encoding="utf-8")
 
 
 def test_workflow_uses_local_gemma_and_checks_chat_output():
-    assert "gemma3:4b" in WORKFLOW
+    assert "gemma4:12b" in WORKFLOW
+    assert "gemma3:4b" in WORKFLOW  # مقدار پیش‌فرض قبلی باید ارتقا داده شود
     assert "/api/chat" in WORKFLOW
     assert ".message.content // \"\"" in WORKFLOW
     assert "ollama pull" in WORKFLOW

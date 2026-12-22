@@ -17,7 +17,7 @@ services:
     volumes:
       - ollama-data:/root/.ollama
     # پس از بالا آمدن، مدل پیش‌فرض را بگیرید:
-    #   docker compose exec ollama ollama pull gemma3:4b
+    #   docker compose exec ollama ollama pull gemma4:12b
     restart: unless-stopped
 
 volumes:

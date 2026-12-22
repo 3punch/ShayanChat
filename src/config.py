@@ -53,12 +53,12 @@ class Settings(BaseSettings):
     # --- موتور مدل: Ollama محلی یا API ابری سازگار با OpenAI ---
     ollama_host: str = Field(default="http://127.0.0.1:11434", alias="OLLAMA_HOST")
     model_name: str = Field(
-        default="gemma3:4b", alias="MODEL_NAME"
+        default="gemma4:12b", alias="MODEL_NAME"
     )
     temperature: float = Field(default=0.3, ge=0.0, le=2.0, alias="TEMPERATURE")
     top_p: float = Field(default=0.9, ge=0.0, le=1.0, alias="TOP_P")
     max_tokens: int = Field(default=2048, ge=64, le=32768, alias="MAX_TOKENS")
-    num_ctx: int = Field(default=8192, ge=512, le=65536, alias="NUM_CTX")
+    num_ctx: int = Field(default=4096, ge=512, le=65536, alias="NUM_CTX")
     llm_timeout: int = Field(default=0, ge=0, le=3600, alias="LLM_TIMEOUT")
     ollama_keep_alive: str = Field(default="2h", alias="OLLAMA_KEEP_ALIVE")
     # نگهبان جریان پاسخ (همان منطق IRCbot): مهلت نخستین تکه / سکوت پس از آن / سقف کل
