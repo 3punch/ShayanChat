@@ -86,22 +86,21 @@ docker compose up -d --build
 docker compose exec ollama ollama pull hf.co/igorls/gemma-4-12B-it-heretic-GGUF:Q4_K_M
 ```
 
-### گزینهٔ بدون سرور: GitHub Actions
+### گزینهٔ بدون سرور: GitHub Actions (مدل لوکال، بدون API ابری)
 
-فایل [`.github/workflows/bot.yml`](.github/workflows/bot.yml) ربات را روی رانر گیت‌هاب اجرا می‌کند: هر ۵ ساعت یک ران خودکار (و دستی از تب Actions با دکمهٔ **Run workflow**)، هر ران حداکثر ۳۳۰ دقیقه بالا می‌ماند و بعد ربات خودش تمیز متوقف می‌شود (سقف جاب گیت‌هاب ۳۶۰ دقیقه است). حافظهٔ گفتگو (`.state`) بین ران‌ها با cache حفظ می‌شود.
+فایل [`.github/workflows/bot.yml`](.github/workflows/bot.yml) دقیقاً با الگوی اجرای IRCbot کار می‌کند: کرون ساعتی، کش مدل Ollama، ناظر [`scripts/run_bot.sh`](scripts/run_bot.sh) که ربات را در صورت کرش خودکار دوباره بالا می‌آورد و مهلتش را از شروع واقعی جاب حساب می‌کند (۳۴۰ دقیقه، زیر سقف ۳۵۰ دقیقهٔ جاب). حافظهٔ گفتگو (`.state`) هم بین ران‌ها با cache حفظ می‌شود. **هیچ API ابری لازم نیست** — مدل کاملاً لوکال روی رانر با Ollama اجرا می‌شود و workflow عمداً `API_KEY` را خالی می‌گذارد.
+
+**مدل پیش‌فرض روی رانر:** `hf.co/unsloth/Inkling-2-Mini-GGUF:UD-IQ1_S` (حدود ۷٫۸ گیگابایت). دلیل انتخاب این کوانت: رانر استاندارد گیت‌هاب حدود ۱۶ گیگابایت رم و ~۱۴ گیگابایت دیسک آزاد دارد؛ نسخهٔ رسمی Ollama مدل Inkling 2 Mini حدود ۲۰ گیگابایت و مخصوص Apple Silicon است و روی این رانر جا نمی‌شود. انتظار داشته باشید پاسخ‌ها روی CPU رانر **کند** باشند. برای کیفیت بالاتر می‌توانید Variable ‏`MODEL_NAME` را عوض کنید (مثلاً `nikspence/inkling-2-mini:q2_k` حدود ۱۰٫۹ گیگابایت — ممکن است از رم/دیسک رانر رد شود) و `NUM_CTX` را متناسب تنظیم کنید.
 
 **قدم‌ها:**
 
-1. توکن‌ها را در **Secrets** بگذارید (نه Variables — Variables متن ساده‌اند):
+1. توکن ربات را در **Secrets** بگذارید (نه Variables — Variables متن ساده‌اند):
    `Settings ← Secrets and variables ← Actions ← Secrets`
    - `BALE_BOT_TOKEN` — توکن بازوی بله (الزامی برای بله)
-   - `API_KEY` — کلید API ابری (برای رانر گیت‌هاب پیشنهاد می‌شود؛ پایین را ببینید)
 2. مقادیر غیرحساس را در صورت نیاز در تب **Variables** تنظیم کنید:
-   `BOT_PLATFORM` ‏(`bale` پیش‌فرض)، `API_MODEL`، `API_BASE_URL`، `ALLOWED_USER_IDS`، `OWNER_USER_IDS`، و `INSTALL_OLLAMA` ‏(`true` برای نصب Ollama روی رانر).
+   `BOT_PLATFORM` ‏(`bale` پیش‌فرض)، `MODEL_NAME`، `NUM_CTX`، `MAX_TOKENS`، `ALLOWED_USER_IDS`، `OWNER_USER_IDS`.
 3. این workflow را روی برنچ پیش‌فرض (`main`) ادغام کنید؛ زمان‌بندی فقط روی برنچ پیش‌فرض فعال می‌شود.
-4. از تب **Actions ← ShayanChat bot ← Run workflow** یک اجرای دستی بگیرید و لاگ را ببینید. اگر Secret توکن خالی باشد، workflow با پیام واضح خطا می‌دهد.
-
-**موتور مدل روی رانر:** دانلود مدل Ollama روی هر ران کند و سنگین است. راه عملی، API ابری است: `API_KEY` را به‌صورت Secret بگذارید (مثلاً Groq) و مدل را با Variable ‏`API_MODEL` عوض کنید. اگر اصرار به Ollama دارید، Variable ‏`INSTALL_OLLAMA=true` بگذارید و برای مدل از یک مدل سبک‌تر در `MODEL_NAME` استفاده کنید (پیش‌فرض سنگین ۱۲B برای رانر مناسب نیست).
+4. از تب **Actions ← Run ShayanChat Bot 24/7 ← Run workflow** یک اجرای دستی بگیرید و لاگ را ببینید (دانلود مدل در ران اول چند دقیقه طول می‌کشد و بعد از کش می‌آید). اگر Secret توکن خالی باشد، workflow با پیام واضح خطا می‌دهد.
 
 ## دستورات
 
@@ -157,7 +156,7 @@ docker compose exec ollama ollama pull hf.co/igorls/gemma-4-12B-it-heretic-GGUF:
 | `DEFAULT_PERSONA` | `general` | شخصیت نشست‌های تازه |
 | `STATE_DIR` | `.state` | پوشهٔ فایل حافظه (`chat_memory.json`) |
 | `MAX_UPDATE_AGE_SECONDS` | `86400` | رد پیام کهنه‌تر از این سن؛ `0` یعنی خاموش |
-| `RUN_DURATION_MINUTES` | `0` | توقف خودکار ربات پس از این تعداد دقیقه؛ `0` یعنی بدون محدودیت (برای GitHub Actions مثلاً `330`) |
+| `RUN_DURATION_MINUTES` | `0` | توقف خودکار ربات پس از این تعداد دقیقه؛ `0` یعنی بدون محدودیت (در GitHub Actions ناظر `scripts/run_bot.sh` آن را برای هر اجرا تنظیم می‌کند) |
 
 بقیهٔ گزینه‌ها (سقف توکن، کانتکست، نگهبان‌های زمانی جریان، ادامه‌دادن خودکار پاسخ بریده) در [.env.example](.env.example) توضیح داده شده‌اند.
 
