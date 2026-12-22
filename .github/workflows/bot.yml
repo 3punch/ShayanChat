@@ -170,9 +170,9 @@ jobs:
             > /dev/null 2>&1 && echo "✅ مدل در رم بارگذاری شد." || true
 
       - name: Run Tests
-        continue-on-error: true
         run: |
-          python -m pytest tests/ -q
+          # The runtime temperature must not override the settings-default test.
+          env -u TEMPERATURE python -m pytest tests/ -q
 
       - name: Check Bot Token Secret
         env:

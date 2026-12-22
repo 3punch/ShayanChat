@@ -3,7 +3,7 @@
 import asyncio
 import base64
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -170,7 +170,7 @@ async def test_remember_flow(tmp_path):
     assert memory.get_facts(222) == ["نام من شایان است"]
 
     await service.cmd_memories(update, make_context(bot))
-    assert "نکته یک" not in update.message.reply_text.await_args_list[-1].kwargs["text"] or True
+    assert "نام من شایان است" in update.message.reply_text.await_args_list[-1].kwargs["text"]
 
     await service.cmd_forget(update, make_context(bot, args=["1"]))
     assert memory.get_facts(222) == []
@@ -218,12 +218,12 @@ async def test_post_init_schedules_auto_stop(tmp_path):
         get_me=AsyncMock(return_value=SimpleNamespace(username="ShayanChatBot", id=9)),
         set_my_commands=AsyncMock(return_value=True),
     )
-    fake_app = SimpleNamespace(bot=fake_bot, stop=AsyncMock(return_value=None))
+    fake_app = SimpleNamespace(bot=fake_bot, stop_running=Mock())
 
     await service._post_init(fake_app)
     await asyncio.sleep(0.3)
 
-    fake_app.stop.assert_awaited_once()
+    fake_app.stop_running.assert_called_once_with()
     assert service._bot_username == "ShayanChatBot"
 
 
@@ -240,3 +240,56 @@ def test_group_addressing():
     addressed, cleaned = ShayanChatBot._group_addressing("ادامه بده", "ShayanChatBot", True)
     assert addressed is True
     assert cleaned == "ادامه بده"
+
+
+@pytest.mark.asyncio
+async def test_group_document_requires_bot_addressing(tmp_path):
+    service, memory = make_bot_service(tmp_path)
+    bot = make_fake_bot()
+    file_obj = SimpleNamespace(download_as_bytearray=AsyncMock(return_value=b"hello"))
+    document = SimpleNamespace(
+        file_name="notes.txt",
+        mime_type="text/plain",
+        file_size=5,
+        get_file=AsyncMock(return_value=file_obj),
+    )
+    update = make_update(bot, text=None, chat_type="group")
+    update.message.document = document
+
+    await service.handle_document(update, make_context(bot))
+
+    document.get_file.assert_not_awaited()
+    assert memory.get_history(222) == []
+
+
+@pytest.mark.asyncio
+async def test_group_document_is_processed_when_mentioned(tmp_path, monkeypatch):
+    service, memory = make_bot_service(tmp_path)
+    bot = make_fake_bot()
+    captured: dict = {}
+
+    async def fake_stream(*args, **kwargs):
+        captured["messages"] = kwargs["messages"]
+        yield "خلاصه"
+
+    monkeypatch.setattr(chat_bot_module, "stream_generate", fake_stream)
+    file_obj = SimpleNamespace(download_as_bytearray=AsyncMock(return_value=b"hello"))
+    document = SimpleNamespace(
+        file_name="notes.txt",
+        mime_type="text/plain",
+        file_size=5,
+        get_file=AsyncMock(return_value=file_obj),
+    )
+    update = make_update(
+        bot, text=None, chat_type="group", caption="@ShayanChatBot این فایل را خلاصه کن"
+    )
+    update.message.document = document
+
+    await service.handle_document(update, make_context(bot))
+    await asyncio.sleep(0)
+
+    document.get_file.assert_awaited_once_with()
+    assert captured["messages"][-1]["content"].startswith(
+        "این فایل را خلاصه کن\n\n--- محتوای فایل"
+    )
+    assert memory.get_history(222)[0].content.startswith("این فایل را خلاصه کن")

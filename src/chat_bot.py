@@ -179,7 +179,9 @@ class ShayanChatBot:
             return
         log.info("مهلت اجرای تعیین‌شده رسید؛ ربات در حال توقف است…")
         with contextlib.suppress(Exception):
-            await app.stop()
+            # Application.stop() alone leaves Updater polling; stop_running()
+            # exits run_polling(), which then stops the updater and shuts down cleanly.
+            app.stop_running()
 
     # ---------------------------------------------------------------- نگهبان‌ها
 
@@ -677,6 +679,20 @@ class ShayanChatBot:
         if not self.access.is_allowed(sender.id if sender else None, chat.id):
             return
 
+        caption = (message.caption or "").strip()
+        if getattr(chat, "type", "private") != "private":
+            bot_username, bot_id = await self._get_bot_identity(context)
+            reply_to = message.reply_to_message
+            is_reply_to_bot = bool(
+                reply_to is not None
+                and reply_to.from_user is not None
+                and bot_id is not None
+                and reply_to.from_user.id == bot_id
+            )
+            addressed, caption = self._group_addressing(caption, bot_username, is_reply_to_bot)
+            if not addressed:
+                return
+
         document = message.document
         filename = getattr(document, "file_name", None) or "فایل"
         suffix = Path(filename).suffix.lower()
@@ -705,7 +721,6 @@ class ShayanChatBot:
         truncated = len(content) > self.settings.max_file_chars
         if truncated:
             content = content[: self.settings.max_file_chars]
-        caption = (message.caption or "").strip()
         user_text = caption or "محتوای فایل پیوست را بررسی کنید."
         user_text += f"\n\n--- محتوای فایل «{filename}» ---\n{content}"
         if truncated:
